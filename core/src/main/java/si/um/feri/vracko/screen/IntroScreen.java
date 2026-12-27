@@ -10,23 +10,23 @@ import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
 
 import si.um.feri.vracko.BlackJackMiniGame;
 import si.um.feri.vracko.assets.AssetDescriptors;
 import si.um.feri.vracko.assets.RegionNames;
 import si.um.feri.vracko.common.GameManager;
+import si.um.feri.vracko.common.SoftScaleViewport;
 import si.um.feri.vracko.config.GameConfig;
 
 public class IntroScreen extends ScreenAdapter {
     public static final float INTRO_DURATION_IN_SEC = 2.4f;
     private final BlackJackMiniGame game;
     private final AssetManager assetManager;
-    private Viewport viewport;
+    private SoftScaleViewport viewport;
     private TextureAtlas gameplayAtlas;
     private float duration = 0f;
     private Stage stage;
+    private Actor background;
 
     public IntroScreen(BlackJackMiniGame game) {
         this.game = game;
@@ -35,7 +35,7 @@ public class IntroScreen extends ScreenAdapter {
 
     @Override
     public void show() {
-        viewport = new FitViewport(GameConfig.WIDTH, GameConfig.HEIGHT);
+        viewport = new SoftScaleViewport();
         stage = new Stage(viewport, game.getBatch());
 
         gameplayAtlas = assetManager.get(AssetDescriptors.GAMEPLAY);
@@ -44,13 +44,15 @@ public class IntroScreen extends ScreenAdapter {
             game.menuMusic.play();
         }
 
-        stage.addActor(createBackground());
+        background = createBackground();
+        stage.addActor(background);
         stage.addActor(createCardAnimation());
     }
 
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true);
+        viewport.fill(background);
     }
 
     @Override
@@ -80,7 +82,6 @@ public class IntroScreen extends ScreenAdapter {
 
     private Actor createBackground() {
         Image background = new Image(gameplayAtlas.findRegion(RegionNames.BACKGROUND));
-        background.setFillParent(true);
         return background;
     }
     private Actor createCardAnimation() {
@@ -88,8 +89,8 @@ public class IntroScreen extends ScreenAdapter {
         Image card2 = new Image(gameplayAtlas.findRegion(RegionNames.CARD_SPADES_KING));
 
         // Set initial positions off-screen
-        card1.setPosition(-card1.getWidth(), viewport.getWorldHeight() / 2f - card1.getHeight() / 2f);
-        card2.setPosition(viewport.getWorldWidth(), viewport.getWorldHeight() / 2f - card2.getHeight() / 2f);
+        card1.setPosition(viewport.getLeft() - card1.getWidth(), GameConfig.HEIGHT / 2f - card1.getHeight() / 2f);
+        card2.setPosition(viewport.getRight(), GameConfig.HEIGHT / 2f - card2.getHeight() / 2f);
 
         card1.setOrigin(Align.center);
         card2.setOrigin(Align.center);
@@ -97,8 +98,8 @@ public class IntroScreen extends ScreenAdapter {
         card1.setScale(2.5f);
         card2.setScale(2.5f);
 
-        float centerX = viewport.getWorldWidth() / 2f;
-        float centerY = viewport.getWorldHeight() / 2f;
+        float centerX = GameConfig.WIDTH / 2f;
+        float centerY = GameConfig.HEIGHT / 2f;
 
         card1.addAction(
             Actions.sequence(

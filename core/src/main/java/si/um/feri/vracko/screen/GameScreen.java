@@ -4,10 +4,13 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.Action;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
@@ -23,8 +26,6 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
 
 import java.util.ArrayList;
 
@@ -32,6 +33,7 @@ import si.um.feri.vracko.BlackJackMiniGame;
 import si.um.feri.vracko.assets.AssetDescriptors;
 import si.um.feri.vracko.assets.RegionNames;
 import si.um.feri.vracko.common.GameManager;
+import si.um.feri.vracko.common.SoftScaleViewport;
 import si.um.feri.vracko.config.GameConfig;
 import si.um.feri.vracko.model.Card;
 import si.um.feri.vracko.model.CardDeck;
@@ -40,9 +42,12 @@ import si.um.feri.vracko.model.Player;
 public class GameScreen extends ScreenAdapter {
     private final BlackJackMiniGame game;
     private final AssetManager assetManager;
-    private Viewport viewport;
+    private SoftScaleViewport viewport;
     private Stage stage;
     private Skin skin;
+    private Actor ui;
+    private Actor deck;
+    private Actor gameOverOverlay;
     private TextureAtlas gameplayAtlas;
 
     private Sound chipSound;
@@ -57,6 +62,10 @@ public class GameScreen extends ScreenAdapter {
     private final ArrayList<Card> playerCardsFirstHand = new ArrayList<>();
     private final ArrayList<Card> playerCardsSecondHand = new ArrayList<>();
 
+    /** The dealer's face-down card, or null when there is none (EU rules) or it is already revealed. */
+    private Card holeCard;
+    private Image holeCardImage;
+
     private Label playerHandValueLabelStartHand;
     private Label dealerHandValueLabel;
     private Label playerHandValueLabelFirstHand;
@@ -69,6 +78,11 @@ public class GameScreen extends ScreenAdapter {
     private Label chipsLabel;
     private final ArrayList<Actor> playerCardsActors = new ArrayList<>();
     private final ArrayList<Actor> dealerCardsActors = new ArrayList<>();
+
+    private ChipPile bet1Pile;
+    private ChipPile bet2Pile;
+    /** Chips in the current bet that can still be taken back, in the order they were placed. */
+    private final ArrayList<PlacedChip> placedChips = new ArrayList<>();
 
     private int chips = GameManager.numOfChips;
     private int bet1 = 0;
@@ -87,7 +101,7 @@ public class GameScreen extends ScreenAdapter {
 
     @Override
     public void show() {
-        viewport = new FitViewport(GameConfig.WIDTH, GameConfig.HEIGHT);
+        viewport = new SoftScaleViewport();
         stage = new Stage(viewport, game.getBatch());
 
         skin = assetManager.get(AssetDescriptors.UI_SKIN);
@@ -101,9 +115,13 @@ public class GameScreen extends ScreenAdapter {
         }
 
         CardDeck.initDeck();
-        stage.addActor(createUi());
+        ui = createUi();
+        stage.addActor(ui);
+        bet1Pile = new ChipPile(stage, chipsLabel, GameConfig.firstBetPosX, GameConfig.betPosY);
+        bet2Pile = new ChipPile(stage, chipsLabel, GameConfig.secondBetPosX, GameConfig.betPosY);
         Gdx.input.setInputProcessor(stage);
-        stage.addActor(cardBackImage());
+        deck = createDeck();
+        stage.addActor(deck);
 
         dealerHandValueLabel = new Label("", skin);
         playerHandValueLabelStartHand = new Label("", skin);
@@ -127,6 +145,12 @@ public class GameScreen extends ScreenAdapter {
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true);
+        viewport.fill(ui);
+        // The deck keeps its distance to the top right corner, like the chip buttons below it
+        deck.setPosition(viewport.getRight() - GameConfig.WIDTH, viewport.getTop() - GameConfig.HEIGHT);
+        if (gameOverOverlay != null) {
+            viewport.fill(gameOverOverlay);
+        }
     }
 
     @Override
@@ -139,6 +163,8 @@ public class GameScreen extends ScreenAdapter {
 
     @Override
     public void hide() {
+        // Runs whenever the player leaves the table: back to the menu, a new game or closing the window
+        savePlayerResult();
         dispose();
     }
 
@@ -161,11 +187,10 @@ public class GameScreen extends ScreenAdapter {
 
         // Create buttons
         TextButton backButton = new TextButton("Back", skin);
-        backButton.getLabel().setFontScale(0.75f);
+        backButton.getLabel().setFontScale(GameConfig.tableButtonFontScale);
         backButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
-                savePlayerResult();
                 game.setScreen(new MenuScreen(game));
             }
         });
@@ -185,8 +210,8 @@ public class GameScreen extends ScreenAdapter {
         chipButton100 = createChipButtonWithLabel(RegionNames.CHIP100, "100");
 
         dealButton = new TextButton("Deal", skin);
-        dealButton.getLabel().setFontScale(0.75f);
-        dealButton.setTouchable(Touchable.disabled);
+        dealButton.getLabel().setFontScale(GameConfig.tableButtonFontScale);
+        setDealEnabled(false);
         dealButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -200,79 +225,17 @@ public class GameScreen extends ScreenAdapter {
         });
 
 
-        chipButton10.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                int chipValue = 10;
-                if (chips >= chipValue) {
-                    chips -= chipValue;
-                    bet1 += chipValue;
-                    chipsLabel.setText("Chips: " + chips);
-                    bet1Label.setText("Bet: " + bet1);
-                    if (GameManager.SOUND_EFFECTS_ENABLED) {
-                        chipSound.play();
-                    }
-                    dealButton.setTouchable(Touchable.enabled);
-                }
-            }
-        });
-
-        chipButton25.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                int chipValue = 25;
-                if (chips >= chipValue) {
-                    chips -= chipValue;
-                    bet1 += chipValue;
-                    chipsLabel.setText("Chips: " + chips);
-                    bet1Label.setText("Bet: " + bet1);
-                    if (GameManager.SOUND_EFFECTS_ENABLED) {
-                        chipSound.play();
-                    }
-                    dealButton.setTouchable(Touchable.enabled);
-                }
-            }
-        });
-
-        chipButton50.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                int chipValue = 50;
-                if (chips >= chipValue) {
-                    chips -= chipValue;
-                    bet1 += chipValue;
-                    chipsLabel.setText("Chips: " + chips);
-                    bet1Label.setText("Bet: " + bet1);
-                    if (GameManager.SOUND_EFFECTS_ENABLED) {
-                        chipSound.play();
-                    }
-                    dealButton.setTouchable(Touchable.enabled);
-                }
-            }
-        });
-
-        chipButton100.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                int chipValue = 100;
-                if (chips >= chipValue) {
-                    chips -= chipValue;
-                    bet1 += chipValue;
-                    chipsLabel.setText("Chips: " + chips);
-                    bet1Label.setText("Bet: " + bet1);
-                    if (GameManager.SOUND_EFFECTS_ENABLED) {
-                        chipSound.play();
-                    }
-                    dealButton.setTouchable(Touchable.enabled);
-                }
-            }
-        });
+        addBetListener(chipButton10, 10, RegionNames.CHIP10);
+        addBetListener(chipButton25, 25, RegionNames.CHIP25);
+        addBetListener(chipButton50, 50, RegionNames.CHIP50);
+        addBetListener(chipButton100, 100, RegionNames.CHIP100);
 
         Table chipButtonTable = new Table();
         chipButtonTable.defaults().pad(5);
 
         Table buttonTable = new Table();
         buttonTable.defaults().pad(5);
+        buttonTable.bottom().padBottom(15); // stay in the bottom corners when the window is large
 
         chipButtonTable.add(chipButton10).expandX().right().top().row();
         chipButtonTable.add(chipButton25).expandX().right().top().row();
@@ -282,31 +245,94 @@ public class GameScreen extends ScreenAdapter {
         // Add the chip button table to the main table on the right side
         table.add(chipButtonTable).right().top().row();
 
-        buttonTable.add(backButton).expandX().left().top().width(130).height(100);
-        buttonTable.add(dealButton).expandX().right().top().width(130).height(100).row();
+        buttonTable.add(backButton).expandX().left().top().width(GameConfig.tableButtonWidth).height(GameConfig.tableButtonHeight);
+        buttonTable.add(dealButton).expandX().right().top().width(GameConfig.tableButtonWidth).height(GameConfig.tableButtonHeight).row();
         table.add(buttonTable).expand().fill().center();
 
-        table.setFillParent(true);
         return table;
     }
     private void gameInit() {
-        dealButton.setTouchable(Touchable.disabled);
-        dealStartingCards(()-> {
-            chipButton10.setTouchable(Touchable.disabled);
-            chipButton25.setTouchable(Touchable.disabled);
-            chipButton50.setTouchable(Touchable.disabled);
-            chipButton100.setTouchable(Touchable.disabled);
-            if(Integer.parseInt(getHandValue(playerCardsStartHand)) == 21) {
-                showHandResultMessage(handResultLabel, "BLACKJACK! Player Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
-                chips += (int) Math.floor(bet1 * 2.5);
-                chipsLabel.setText("Chips: " + chips);
-                bet1 = 0;
-                bet1Label.setText("Bet: " + bet1);
-                handsWon++;
+        setDealEnabled(false);
+        setChipButtonsEnabled(false);
+        placedChips.clear(); // the bet is final once the cards are dealt
+        dealStartingCards(() -> peekHoleCard(() -> {
+            boolean playerBlackjack = Integer.parseInt(getHandValue(playerCardsStartHand)) == 21;
+            if (dealerHasHiddenBlackjack()) {
+                revealHoleCard(() -> {
+                    checkHandResultSingleHand();
+                    showHandResultMessage(handResultLabel, playerBlackjack ? "Push! Both have Blackjack!" : "Dealer has Blackjack!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
+                });
+            } else if (playerBlackjack) {
+                revealHoleCard(() -> {
+                    showHandResultMessage(handResultLabel, "BLACKJACK! Player Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
+                    chips += (int) Math.floor(bet1 * 2.5);
+                    chipsLabel.setText("Chips: " + chips);
+                    bet1Pile.win();
+                    bet1 = 0;
+                    bet1Label.setText("Bet: " + bet1);
+                    handsWon++;
+                });
             } else{
                 showDecisionButtons(playerCardsStartHand, GameConfig.singleHandPosX, GameConfig.cardPosY, playerHandValueLabelStartHand, GameConfig.singleHandLabelPosX);
             }
+        }));
+    }
+
+    private void addBetListener(Stack chipButton, int chipValue, String chipRegionName) {
+        chipButton.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                placeBet(chipButton, chipValue, chipRegionName);
+            }
         });
+    }
+
+    private void placeBet(Stack chipButton, int chipValue, String chipRegionName) {
+        if (chips < chipValue) {
+            return;
+        }
+        chips -= chipValue;
+        bet1 += chipValue;
+        chipsLabel.setText("Chips: " + chips);
+        bet1Label.setText("Bet: " + bet1);
+        placedChips.add(new PlacedChip(chipButton, chipValue));
+        bet1Pile.addFrom(chipButton, gameplayAtlas.findRegion(chipRegionName), this::takeBackChip);
+        if (GameManager.SOUND_EFFECTS_ENABLED) {
+            chipSound.play();
+        }
+        setDealEnabled(true);
+    }
+
+    /** Returns the last placed chip. Only possible until the player presses Deal. */
+    private void takeBackChip() {
+        if (placedChips.isEmpty()) {
+            return;
+        }
+        PlacedChip chip = placedChips.remove(placedChips.size() - 1);
+        chips += chip.value;
+        bet1 -= chip.value;
+        chipsLabel.setText("Chips: " + chips);
+        bet1Label.setText("Bet: " + bet1);
+        bet1Pile.returnTopChip(chip.button);
+        if (GameManager.SOUND_EFFECTS_ENABLED) {
+            chipSound.play();
+        }
+        if (bet1 == 0) {
+            setDealEnabled(false);
+        }
+    }
+
+    private void setDealEnabled(boolean enabled) {
+        dealButton.setTouchable(enabled ? Touchable.enabled : Touchable.disabled);
+        dealButton.getColor().a = enabled ? 1f : GameConfig.disabledButtonAlpha;
+    }
+
+    private void setChipButtonsEnabled(boolean enabled) {
+        Touchable touchable = enabled ? Touchable.enabled : Touchable.disabled;
+        chipButton10.setTouchable(touchable);
+        chipButton25.setTouchable(touchable);
+        chipButton50.setTouchable(touchable);
+        chipButton100.setTouchable(touchable);
     }
 
     private Stack createChipButtonWithLabel(String chipTextureName, String labelText) {
@@ -325,6 +351,22 @@ public class GameScreen extends ScreenAdapter {
         return stack;
     }
 
+    /** A stack of face-down cards. The top card sits where dealt cards start from. */
+    private Actor createDeck() {
+        Group deck = new Group();
+        deck.setTouchable(Touchable.disabled);
+        for (int i = GameConfig.deckVisibleCards - 1; i >= 0; i--) {
+            Actor card = cardBackImage();
+            card.moveBy(i * GameConfig.deckCardOffset, -i * GameConfig.deckCardOffset);
+            deck.addActor(card);
+        }
+        return deck;
+    }
+
+    private void placeOnDeck(Actor card) {
+        card.setPosition(deck.getX() + GameConfig.deckCardPositionX, deck.getY() + GameConfig.deckCardPositionY);
+    }
+
     private Actor cardBackImage() {
         TextureRegion cardBackRegion = gameplayAtlas.findRegion(RegionNames.CARD_BACK);
         Image cardBackImage = new Image(new TextureRegionDrawable(cardBackRegion));
@@ -340,16 +382,25 @@ public class GameScreen extends ScreenAdapter {
             Actions.run(() -> dealCardToPlayer(GameConfig.singleHandPosX, GameConfig.cardPosY, playerCardsStartHand, playerHandValueLabelStartHand, GameConfig.singleHandLabelPosX, () -> {})),
             Actions.delay(0.5f), // Delay before dealing the next card
             Actions.run(() -> dealCardToDealer(() -> {})),
-            Actions.delay(0.5f), // Delay before enabling the button
-            Actions.run(callback) // Call the callback after dealing is complete
+            Actions.delay(GameConfig.cardMoveTime + GameConfig.cardFlipTime + 0.05f) // Let the dealer's card land and flip
         );
+        if (GameManager.DEALER_HOLE_CARD_ENABLED) {
+            dealSequence = Actions.sequence(
+                dealSequence,
+                Actions.run(this::dealHoleCard),
+                Actions.delay(0.5f),
+                Actions.run(callback)
+            );
+        } else {
+            dealSequence = Actions.sequence(dealSequence, Actions.run(callback));
+        }
         // Add the sequence to the stage
         stage.addAction(dealSequence);
     }
     private void dealCardToPlayer(Float posX, Float posY, ArrayList<Card> playerCards, Label playerHandValueLabel, Float handLabelPosX, Runnable callback) {
         Card card = CardDeck.getRandomCard();
         Image cardImage = createCardImage(card);
-        cardImage.setPosition(GameConfig.deckCardPositionX, GameConfig.deckCardPositionY);
+        placeOnDeck(cardImage);
         playerCardsActors.add(cardImage);
         stage.addActor(cardImage);
 
@@ -360,21 +411,22 @@ public class GameScreen extends ScreenAdapter {
         Action moveAction = Actions.moveTo(
             posX + (playerCards.size() * GameConfig.xOffset),
             posY + (playerCards.size() * GameConfig.yOffset),
-            0.5f
+            GameConfig.cardMoveTime
         );
 
-        cardImage.addAction(moveAction);
-        cardImage.addAction(Actions.run(() -> {
-            playerCards.add(card);
-            updateHandValue(playerHandValueLabel, playerCards, handLabelPosX);
+        // The next card can leave the deck before this one is flipped, so show the total up to this card only
+        playerCards.add(card);
+        ArrayList<Card> cardsSoFar = new ArrayList<>(playerCards);
+        dealFaceDown(cardImage, card, moveAction, () -> {
+            updateHandValue(playerHandValueLabel, cardsSoFar, handLabelPosX);
             callback.run();
-        }));
+        });
 
     }
     private void dealCardToDealer(Runnable callback) {
         Card card = CardDeck.getRandomCard();
         Image cardImage = createCardImage(card);
-        cardImage.setPosition(GameConfig.deckCardPositionX, GameConfig.deckCardPositionY);
+        placeOnDeck(cardImage);
         dealerCardsActors.add(cardImage);
         stage.addActor(cardImage);
 
@@ -382,18 +434,39 @@ public class GameScreen extends ScreenAdapter {
             drawCardSound.play();
         }
 
-        Action moveAction = Actions.moveTo(
-            (GameConfig.WIDTH - cardImage.getWidth()) / 2 + (dealerCards.size() * GameConfig.xOffset),
-            (GameConfig.HEIGHT - cardImage.getHeight() - 50) - (dealerCards.size() * GameConfig.yOffset),
-            0.5f
-        );
-
-        cardImage.addAction(moveAction);
-        cardImage.addAction(Actions.run(() -> {
-            dealerCards.add(card);
+        Action moveAction = moveToDealerHand(cardImage, GameConfig.cardMoveTime);
+        dealerCards.add(card);
+        dealFaceDown(cardImage, card, moveAction, () -> {
             updateDealerHandValue();
             callback.run();
-        }));
+        });
+    }
+    /** The card leaves the deck face down and flips once it reaches the hand. */
+    private void dealFaceDown(Image cardImage, Card card, Action moveAction, Runnable onRevealed) {
+        cardImage.setDrawable(cardBackDrawable());
+        cardImage.setOrigin(Align.center);
+        cardImage.addAction(Actions.sequence(
+            moveAction,
+            flipFaceUp(cardImage, card),
+            Actions.run(onRevealed)
+        ));
+    }
+    private Action flipFaceUp(Image cardImage, Card card) {
+        return Actions.sequence(
+            Actions.scaleTo(0f, 1.1f, GameConfig.cardFlipTime / 2, Interpolation.pow2In),
+            Actions.run(() -> cardImage.setDrawable(new TextureRegionDrawable(gameplayAtlas.findRegion(card.getTexture())))),
+            Actions.scaleTo(1f, 1f, GameConfig.cardFlipTime / 2, Interpolation.pow2Out)
+        );
+    }
+    private TextureRegionDrawable cardBackDrawable() {
+        return new TextureRegionDrawable(gameplayAtlas.findRegion(RegionNames.CARD_BACK));
+    }
+    private Action moveToDealerHand(Image cardImage, float duration) {
+        return Actions.moveTo(
+            (GameConfig.WIDTH - cardImage.getWidth()) / 2 + (dealerCards.size() * GameConfig.xOffset),
+            (GameConfig.HEIGHT - cardImage.getHeight() - 50) - (dealerCards.size() * GameConfig.yOffset),
+            duration
+        );
     }
     private Image createCardImage(Card card) {
         TextureRegion cardRegion = gameplayAtlas.findRegion(card.getTexture());
@@ -431,7 +504,7 @@ public class GameScreen extends ScreenAdapter {
         Table decisionTable = new Table();
 
         TextButton hitButton = new TextButton("Hit", skin);
-        hitButton.getLabel().setFontScale(0.70f);
+        hitButton.getLabel().setFontScale(GameConfig.decisionButtonFontScale);
         hitButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -441,7 +514,7 @@ public class GameScreen extends ScreenAdapter {
                         if (Integer.parseInt(getHandValue(hand)) == 21) {
                             drawDealerCards(() -> checkHandResultSingleHand());
                         } else if (Integer.parseInt(getHandValue(hand)) > 21) {
-                            checkHandResultSingleHand();
+                            revealHoleCard(() -> checkHandResultSingleHand());
                         } else if (Integer.parseInt(getHandValue(hand)) < 21) {
                             showDecisionButtons(hand, posX, posY, handValueLabel, handLabelPosX);
                         }
@@ -491,7 +564,7 @@ public class GameScreen extends ScreenAdapter {
         });
 
         TextButton standButton = new TextButton("Stand", skin);
-        standButton.getLabel().setFontScale(0.70f);
+        standButton.getLabel().setFontScale(GameConfig.decisionButtonFontScale);
         standButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -518,7 +591,7 @@ public class GameScreen extends ScreenAdapter {
         });
 
         TextButton doubleButton = new TextButton("Double", skin);
-        doubleButton.getLabel().setFontScale(0.70f);
+        doubleButton.getLabel().setFontScale(GameConfig.decisionButtonFontScale);
         doubleButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -526,11 +599,12 @@ public class GameScreen extends ScreenAdapter {
                     decisionTable.remove();
                     chips -= bet1;
                     bet1 *= 2;
+                    bet1Pile.copyFrom(bet1Pile);
                     chipsLabel.setText("Chips: " + chips);
                     bet1Label.setText("Bet: " + bet1);
                     dealCardToPlayer(posX, posY, hand, handValueLabel, handLabelPosX, () -> {
                         if (Integer.parseInt(getHandValue(hand)) > 21) {
-                            checkHandResultSingleHand();
+                            revealHoleCard(() -> checkHandResultSingleHand());
                         } else {
                             drawDealerCards(() -> checkHandResultSingleHand());
                         }
@@ -539,6 +613,7 @@ public class GameScreen extends ScreenAdapter {
                     decisionTable.remove();
                     chips -= bet1;
                     bet1 *= 2;
+                    bet1Pile.copyFrom(bet1Pile);
                     chipsLabel.setText("Chips: " + chips);
                     bet1Label.setText("Bet: " + bet1);
                     dealCardToPlayer(posX, posY, hand, handValueLabel, handLabelPosX, () -> {
@@ -557,6 +632,7 @@ public class GameScreen extends ScreenAdapter {
                     decisionTable.remove();
                     chips -= bet2;
                     bet2 *= 2;
+                    bet2Pile.copyFrom(bet2Pile);
                     chipsLabel.setText("Chips: " + chips);
                     bet2Label.setText("Bet: " + bet2);
                     dealCardToPlayer(posX, posY, hand, handValueLabel, handLabelPosX, () -> {
@@ -567,7 +643,7 @@ public class GameScreen extends ScreenAdapter {
         });
 
         TextButton splitButton = new TextButton("Split", skin);
-        splitButton.getLabel().setFontScale(0.70f);
+        splitButton.getLabel().setFontScale(GameConfig.decisionButtonFontScale);
         splitButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -584,14 +660,18 @@ public class GameScreen extends ScreenAdapter {
                             endHand = true;
                             dealCardToPlayer(GameConfig.secondHandPosX, GameConfig.cardPosY, playerCardsSecondHand, playerHandValueLabelSecondHand, GameConfig.secondHandLabelPosX, () -> {
                                 if (Integer.parseInt(getHandValue(playerCardsSecondHand)) == 21) {
-                                    showHandResultMessage(handResultLabel, "TWO BLACKJACKS! DOUBLE WINN!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
-                                    chips += bet1 * 5;
-                                    chipsLabel.setText("Chips: " + chips);
-                                    bet1 = 0;
-                                    bet1Label.setText("Bet: " + bet1);
-                                    bet2 = 0;
-                                    bet2Label.setText("Bet: " + bet2);
-                                    handsWon += 2;
+                                    revealHoleCard(() -> {
+                                        showHandResultMessage(handResultLabel, "TWO BLACKJACKS! DOUBLE WINN!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
+                                        chips += bet1 * 5;
+                                        chipsLabel.setText("Chips: " + chips);
+                                        bet1Pile.win();
+                                        bet1 = 0;
+                                        bet1Label.setText("Bet: " + bet1);
+                                        bet2Pile.win();
+                                        bet2 = 0;
+                                        bet2Label.setText("Bet: " + bet2);
+                                        handsWon += 2;
+                                    });
                                 } else if (Integer.parseInt(getHandValue(playerCardsSecondHand)) < 21) {
                                     showWhichHandMessage(handResultLabelSecondHand, "HERE", GameConfig.secondHandResultLabelPosX, GameConfig.cardPosY);
                                     showDecisionButtons(playerCardsSecondHand, GameConfig.secondHandPosX, GameConfig.cardPosY, playerHandValueLabelSecondHand, GameConfig.secondHandLabelPosX);
@@ -607,24 +687,25 @@ public class GameScreen extends ScreenAdapter {
                 chips -= bet1;
                 chipsLabel.setText("Chips: " + chips);
                 bet2 = bet1;
+                bet2Pile.copyFrom(bet1Pile);
                 bet2Label.setText("Bet: " + bet2);
                 decisionTable.remove();
             }
         });
 
-        decisionTable.add(hitButton).width(GameConfig.WIDTH / 5.5f).height(GameConfig.HEIGHT / 6.2f).pad(5);
-        decisionTable.add(standButton).width(GameConfig.WIDTH / 5.5f).height(GameConfig.HEIGHT / 6.2f).pad(5);
+        decisionTable.add(hitButton).width(GameConfig.decisionButtonWidth).height(GameConfig.decisionButtonHeight).pad(5);
+        decisionTable.add(standButton).width(GameConfig.decisionButtonWidth).height(GameConfig.decisionButtonHeight).pad(5);
         if (chips >= bet1) {
             if (hand.size() == 2) {
-                decisionTable.add(doubleButton).width(GameConfig.WIDTH / 5.5f).height(GameConfig.HEIGHT / 6f).pad(5);
+                decisionTable.add(doubleButton).width(GameConfig.decisionButtonWidth).height(GameConfig.decisionButtonHeight).pad(5);
                 if (hand.get(0).getValue() == hand.get(1).getValue() && handCounter == 0) {
-                    decisionTable.add(splitButton).width(GameConfig.WIDTH / 5.5f).height(GameConfig.HEIGHT / 6f).pad(5);
+                    decisionTable.add(splitButton).width(GameConfig.decisionButtonWidth).height(GameConfig.decisionButtonHeight).pad(5);
                 }
             }
         }
 
         table.add(decisionTable);
-        table.setFillParent(true);
+        table.setSize(GameConfig.WIDTH, GameConfig.HEIGHT);
         stage.addActor(table);
     }
 
@@ -638,25 +719,104 @@ public class GameScreen extends ScreenAdapter {
         label.setText(message);
         label.pack();
         label.setPosition(posX - label.getWidth()/2, posY);
-        chipButton10.setTouchable(Touchable.enabled);
-        chipButton25.setTouchable(Touchable.enabled);
-        chipButton50.setTouchable(Touchable.enabled);
-        chipButton100.setTouchable(Touchable.enabled);
+        setChipButtonsEnabled(true);
     }
 
+    /** The dealer's turn: turns over the hole card if there is one, otherwise draws the next card. */
     private void drawDealerCards(Runnable callback) {
-        dealCardToDealer(() -> {
+        Runnable drawMoreOrFinish = () -> {
             int dealerHandValue = Integer.parseInt(getHandValue(dealerCards));
             boolean hasSoft17 = isSoft17(dealerCards);
             if (dealerHandValue < 17 || ((dealerHandValue == 17 && hasSoft17) && GameManager.DEALER_HIT_SOFT_17_ENABLED)) {
                 stage.addAction(Actions.sequence(
-                    Actions.delay(0.5f), // Delay before dealing the next card
+                    Actions.delay(0.2f), // Delay before dealing the next card
                     Actions.run(() -> drawDealerCards(callback)) // Recursive call
                 ));
             } else {
                 callback.run();
             }
-        });
+        };
+        if (holeCard != null) {
+            revealHoleCard(drawMoreOrFinish);
+        } else {
+            dealCardToDealer(drawMoreOrFinish);
+        }
+    }
+
+    /** US rules only: the dealer's second card, dealt face down and not counted until it is revealed. */
+    private void dealHoleCard() {
+        holeCard = CardDeck.getRandomCard();
+        holeCardImage = createCardImage(holeCard);
+        holeCardImage.setDrawable(cardBackDrawable());
+        placeOnDeck(holeCardImage);
+        holeCardImage.setOrigin(Align.center);
+        // Tucked under the open card
+        stage.getRoot().addActorBefore(dealerCardsActors.get(0), holeCardImage);
+
+        if (GameManager.SOUND_EFFECTS_ENABLED) {
+            drawCardSound.play();
+        }
+        holeCardImage.addAction(Actions.moveTo(
+            dealerCardsActors.get(0).getX() + GameConfig.holeCardOffset,
+            dealerCardsActors.get(0).getY(),
+            0.5f
+        ));
+        dealerCardsActors.add(holeCardImage);
+    }
+
+    private boolean dealerHasHiddenBlackjack() {
+        return holeCard != null && dealerCards.get(0).getValue() + holeCard.getValue() == 21;
+    }
+
+    /** US rules: with an ace or a 10-value card showing, the dealer looks at the hole card before anyone plays. */
+    private void peekHoleCard(Runnable callback) {
+        if (holeCard == null || dealerCards.get(0).getValue() < 10) {
+            callback.run();
+            return;
+        }
+        handResultLabel.setText("Dealer checks for Blackjack...");
+        handResultLabel.pack();
+        handResultLabel.setPosition(GameConfig.singleHandResultLabelPosX - handResultLabel.getWidth() / 2, GameConfig.singleHandResultLabelPosY);
+
+        holeCardImage.addAction(Actions.sequence(
+            Actions.parallel(
+                Actions.moveBy(GameConfig.holeCardPeekOffset, 0, 0.25f, Interpolation.pow2Out),
+                Actions.rotateBy(-8f, 0.25f, Interpolation.pow2Out)
+            ),
+            Actions.delay(0.5f),
+            Actions.parallel(
+                Actions.moveBy(-GameConfig.holeCardPeekOffset, 0, 0.25f, Interpolation.pow2),
+                Actions.rotateBy(8f, 0.25f, Interpolation.pow2)
+            ),
+            Actions.run(() -> {
+                handResultLabel.setText("");
+                callback.run();
+            })
+        ));
+    }
+
+    /** Slides the hole card out, flips it, lays it on the open card and then runs the callback. Without a hole card the callback runs right away. */
+    private void revealHoleCard(Runnable callback) {
+        if (holeCard == null) {
+            callback.run();
+            return;
+        }
+        Card card = holeCard;
+        Image cardImage = holeCardImage;
+        holeCard = null;
+        holeCardImage = null;
+        cardImage.addAction(Actions.sequence(
+            Actions.moveBy(GameConfig.holeCardRevealOffset, 0, 0.25f, Interpolation.pow2Out),
+            Actions.run(cardImage::toFront),
+            flipFaceUp(cardImage, card),
+            Actions.delay(0.15f),
+            moveToDealerHand(cardImage, 0.25f),
+            Actions.run(() -> {
+                dealerCards.add(card);
+                updateDealerHandValue();
+                callback.run();
+            })
+        ));
     }
 
     private boolean isSoft17(ArrayList<Card> cards) {
@@ -680,12 +840,14 @@ public class GameScreen extends ScreenAdapter {
         int dealerHandValue = Integer.parseInt(getHandValue(dealerCards));
         if (playerHandValue > 21) {
             showHandResultMessage(handResultLabel, "Player Busts, Dealer Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
+            bet1Pile.lose();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
         } else if (dealerHandValue > 21) {
             showHandResultMessage(handResultLabel,"Dealer Busts, Player Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
             chips += bet1 * 2;
             chipsLabel.setText("Chips: " + chips);
+            bet1Pile.win();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
             handsWon++;
@@ -693,20 +855,71 @@ public class GameScreen extends ScreenAdapter {
             showHandResultMessage(handResultLabel,"Player Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
             chips += bet1 * 2;
             chipsLabel.setText("Chips: " + chips);
+            bet1Pile.win();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
             handsWon++;
         } else if (playerHandValue < dealerHandValue) {
             showHandResultMessage(handResultLabel,"Dealer Wins!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
+            bet1Pile.lose();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
         } else {
             showHandResultMessage(handResultLabel,"Push!", GameConfig.singleHandResultLabelPosX, GameConfig.singleHandResultLabelPosY);
             chips += bet1;
             chipsLabel.setText("Chips: " + chips);
+            bet1Pile.push();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
         }
+        checkGameOver();
+    }
+
+    /** Ends the game when the player can't afford even the smallest chip. */
+    private void checkGameOver() {
+        if (chips < GameConfig.smallestChipValue) {
+            // Let the player see the result and the chips leaving first
+            stage.addAction(Actions.sequence(
+                Actions.delay(GameConfig.gameOverDelay),
+                Actions.run(this::showGameOver)
+            ));
+        }
+    }
+
+    private void showGameOver() {
+        TextureRegionDrawable background = new TextureRegionDrawable(gameplayAtlas.findRegion(RegionNames.BACKGROUND));
+        Table overlay = new Table();
+        overlay.setBackground(background.tint(new Color(0f, 0f, 0f, 0.8f)));
+        viewport.fill(overlay);
+        gameOverOverlay = overlay;
+        overlay.setTouchable(Touchable.enabled); // blocks the table underneath
+
+        Label titleLabel = new Label("Game over", skin);
+        titleLabel.setFontScale(1.8f);
+        overlay.add(titleLabel).padBottom(10).row();
+        overlay.add(new Label("You ran out of chips. Hands won: " + handsWon, skin)).padBottom(25).row();
+
+        TextButton newGameButton = new TextButton("New game", skin);
+        newGameButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
+        newGameButton.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                game.setScreen(new GameScreen(game));
+            }
+        });
+
+        TextButton menuButton = new TextButton("Menu", skin);
+        menuButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
+        menuButton.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                game.setScreen(new MenuScreen(game));
+            }
+        });
+
+        overlay.add(newGameButton).width(GameConfig.menuButtonWidth).height(GameConfig.menuButtonHeight).padBottom(15).row();
+        overlay.add(menuButton).width(GameConfig.menuButtonWidth).height(GameConfig.menuButtonHeight);
+        stage.addActor(overlay);
     }
 
     private void checkHandResultSplitHand() {
@@ -715,12 +928,14 @@ public class GameScreen extends ScreenAdapter {
         int dealerHandValue = Integer.parseInt(getHandValue(dealerCards));
         if (playerHandValueFirstHand > 21 || (playerHandValueFirstHand < dealerHandValue && dealerHandValue <= 21)) {
             showWhichHandMessage(handResultLabelFirstHand,"LOST!", GameConfig.firstHandResultLabelPosX, GameConfig.cardPosY);
+            bet1Pile.lose();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
         } else if (dealerHandValue > 21 || playerHandValueFirstHand > dealerHandValue) {
             showWhichHandMessage(handResultLabelFirstHand,"WIN!", GameConfig.firstHandResultLabelPosX, GameConfig.cardPosY);
             chips += bet1 * 2;
             chipsLabel.setText("Chips: " + chips);
+            bet1Pile.win();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
             handsWon++;
@@ -728,17 +943,20 @@ public class GameScreen extends ScreenAdapter {
             showWhichHandMessage(handResultLabelFirstHand,"PUSH!", GameConfig.firstHandResultLabelPosX, GameConfig.cardPosY);
             chips += bet1;
             chipsLabel.setText("Chips: " + chips);
+            bet1Pile.push();
             bet1 = 0;
             bet1Label.setText("Bet: " + bet1);
         }
         if (playerHandValueSecondHand > 21 || (playerHandValueSecondHand < dealerHandValue && dealerHandValue <= 21)) {
             showWhichHandMessage(handResultLabelSecondHand,"LOST!", GameConfig.secondHandResultLabelPosX, GameConfig.cardPosY);
+            bet2Pile.lose();
             bet2 = 0;
             bet2Label.setText("Bet: " + bet2);
         } else if (dealerHandValue > 21 || playerHandValueSecondHand > dealerHandValue) {
             showWhichHandMessage(handResultLabelSecondHand,"WIN!", GameConfig.secondHandResultLabelPosX, GameConfig.cardPosY);
             chips += bet2 * 2;
             chipsLabel.setText("Chips: " + chips);
+            bet2Pile.win();
             bet2 = 0;
             bet2Label.setText("Bet: " + bet2);
             handsWon++;
@@ -746,13 +964,12 @@ public class GameScreen extends ScreenAdapter {
             showWhichHandMessage(handResultLabelSecondHand, "PUSH!", GameConfig.secondHandResultLabelPosX, GameConfig.cardPosY);
             chips += bet2;
             chipsLabel.setText("Chips: " + chips);
+            bet2Pile.push();
             bet2 = 0;
             bet2Label.setText("Bet: " + bet2);
         }
-        chipButton10.setTouchable(Touchable.enabled);
-        chipButton25.setTouchable(Touchable.enabled);
-        chipButton50.setTouchable(Touchable.enabled);
-        chipButton100.setTouchable(Touchable.enabled);
+        setChipButtonsEnabled(true);
+        checkGameOver();
     }
     private void resetGame(Runnable callback) {
         handCounter = 0;
@@ -765,7 +982,7 @@ public class GameScreen extends ScreenAdapter {
 
         for (Actor card : playerCardsActors) {
             card.addAction(Actions.sequence(
-                Actions.moveTo(-card.getWidth(), GameConfig.HEIGHT, 0.5f),
+                Actions.moveTo(viewport.getLeft() - card.getWidth(), viewport.getTop(), 0.5f),
                 Actions.run(card::remove)
             ));
         }
@@ -773,7 +990,7 @@ public class GameScreen extends ScreenAdapter {
 
         for (Actor card : dealerCardsActors) {
             card.addAction(Actions.sequence(
-                Actions.moveTo(-card.getWidth(), GameConfig.HEIGHT, 0.5f),
+                Actions.moveTo(viewport.getLeft() - card.getWidth(), viewport.getTop(), 0.5f),
                 Actions.run(card::remove)
             ));
         }
@@ -821,5 +1038,15 @@ public class GameScreen extends ScreenAdapter {
             updateHandValue(playerHandValueLabel, playerCards, handLabelPosX);
             callback.run();
         })));
+    }
+
+    private static class PlacedChip {
+        final Stack button;
+        final int value;
+
+        PlacedChip(Stack button, int value) {
+            this.button = button;
+            this.value = value;
+        }
     }
 }

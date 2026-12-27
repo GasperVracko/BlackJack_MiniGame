@@ -23,6 +23,7 @@ public class CardDeck {
     };
 
     public static void initDeck() {
+        cardDeck.clear(); // the deck is static, so drop what is left from the previous one
         for (int i = 0; i < 52; i++) {
             cardDeck.add(new Pair<>(new Card(cardValues[i], cardTextures[i]), GameManager.INSTANCE.getInitDeckNum().getValue()));
         }

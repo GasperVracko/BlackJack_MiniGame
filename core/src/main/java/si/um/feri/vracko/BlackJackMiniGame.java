@@ -53,6 +53,7 @@ public class BlackJackMiniGame extends Game {
 
     @Override
     public void dispose() {
+        super.dispose(); // hides the current screen, which saves the wins of a game in progress
         assetManager.dispose();
         batch.dispose();
     }

@@ -20,12 +20,14 @@ public class GameManager {
     private static final String MUSIC_STATE = "musicState";
     private static final String SOUND_EFFECTS_STATE = "soundEffectsState";
     private static final String DEALER_HIT_SOFT_17 = "dealerHitSoft17";
+    private static final String DEALER_HOLE_CARD = "dealerHoleCard";
     private static final String RESULTS_FILE = "results.json";
     private static final String NAME = "nameState";
     private static final String NUM_OF_CHIPS = "numOfChips";
     public static boolean MUSIC_ENABLED;
     public static boolean SOUND_EFFECTS_ENABLED;
     public static boolean DEALER_HIT_SOFT_17_ENABLED;
+    public static boolean DEALER_HOLE_CARD_ENABLED;
     public static String playerName;
     public static int numOfChips;
     private static NumOfDecksState initDeckNum;
@@ -39,6 +41,7 @@ public class GameManager {
         MUSIC_ENABLED = PREFS.getBoolean(MUSIC_STATE, true);
         SOUND_EFFECTS_ENABLED = PREFS.getBoolean(SOUND_EFFECTS_STATE, true);
         DEALER_HIT_SOFT_17_ENABLED = PREFS.getBoolean(DEALER_HIT_SOFT_17, false);
+        DEALER_HOLE_CARD_ENABLED = PREFS.getBoolean(DEALER_HOLE_CARD, false);
         playerName = PREFS.getString(NAME, "Player");
         numOfChips = PREFS.getInteger(NUM_OF_CHIPS, 250);
         loadResults();
@@ -69,6 +72,12 @@ public class GameManager {
     public void setDealerHitSoft17(boolean state) {
         DEALER_HIT_SOFT_17_ENABLED = state;
         PREFS.putBoolean(DEALER_HIT_SOFT_17, state);
+        PREFS.flush();
+    }
+
+    public void setDealerHoleCard(boolean state) {
+        DEALER_HOLE_CARD_ENABLED = state;
+        PREFS.putBoolean(DEALER_HOLE_CARD, state);
         PREFS.flush();
     }
 

@@ -1,5 +1,9 @@
 # BlackJack
 
+A small blackjack game for the desktop, written in Java with [libGDX](https://libgdx.com/). Bet your chips, beat the dealer and collect wins for the leaderboard.
+
+![A split hand at the blackjack table](docs/screenshot.png)
+
 ## Installation and Running
 
 **Requirements:** JDK 17 or 21 (newer versions, e.g. 24 or 25, are not supported) and an internet connection for the first run, when Gradle downloads everything it needs. The Android SDK is not required for the desktop version.
@@ -22,33 +26,67 @@ The first run may take a few minutes.
 
 ---
 
-## Gameplay
+## How to Play
 
-1. **Start of the game**: The player receives two cards, both face up. The dealer receives only one card, which is face up.
-2. **Player decisions**:
-    - **"Hit"**: The player takes another card.
-    - **"Stand"**: The player keeps their current total.
-    - **"Split"**: If the player has two equal cards, they can split them into two separate hands.
-    - **"Double Down"**: The player doubles their bet and takes only one more card.
-3. **Dealer rules**: The dealer must draw cards until reaching or exceeding a total of 17.
-4. **End of the game**:
-    - The player wins if their total is higher than the dealer's (while staying ≤ 21) or if the dealer goes over 21.
-    - The player loses if they go over 21 or if the dealer has a higher total.
-    - The result is a push (tie) if both have the same total.
+1. **Bet**: click the 10, 25, 50 and 100 chips to build your bet. Click the pile on the table to take back the last chip. The bet is locked once you press **Deal**.
+2. **Deal**: you get two cards face up, and the dealer gets one.
+3. **Play your hand**:
+    - **Hit**: take another card.
+    - **Stand**: keep your current total.
+    - **Double**: double your bet and take exactly one more card. Only with your first two cards.
+    - **Split**: if your first two cards have the same value, play them as two separate hands with equal bets. You can split once per round.
+
+    Double and Split only appear if you have enough chips for the extra bet.
+4. **Dealer's turn**: the dealer draws until reaching 17 or more.
+5. **Result**: the hand closest to 21 without going over wins.
+
+If you can't afford the smallest chip (10), the game is over and you can start a new one.
+
+### Card values
+
+- **2–10**: face value
+- **J, Q, K**: 10
+- **Ace**: 1 or 11, whichever is better for the hand
+
+### Payouts
+
+| Result | You get back |
+|---|---|
+| Blackjack (21 with your first two cards) | 2.5x your bet, rounded down |
+| Win | 2x your bet |
+| Push (tie) | Your bet |
+| Loss | Nothing |
+
+After a split, 21 with two cards counts as a normal win, unless both hands get it: then each pays 2.5x.
+
 ---
 
-## Game Mechanics
+## Settings
 
-- **Cards**: The game uses a standard 52-card deck. Card values are as follows:
-    - Number cards (2–10): their face value.
-    - Face cards (J, Q, K): worth 10.
-    - Ace (A): worth 1 or 11, whichever is better for the player or dealer.
-- **Bets**: The player bets virtual chips, which are added or removed depending on the outcome of the game.
-- **Scoring**: The program automatically calculates totals and checks the state of the game.
+| Setting | Options | Default |
+|---|---|---|
+| Your name | The name used on the leaderboard | Player |
+| Starting chips | 10–500 | 250 |
+| Number of decks | 4, 6 or 8 | 6 |
+| Dealer hits on soft 17 | On: the dealer draws another card on a 17 that counts an ace as 11 | Off |
+| Dealer hole card (US rules) | See below | Off |
+| Music, Sound effects | On or off | On |
+
+**European rules (default):** the dealer has only one card until you finish your hand.
+
+**US rules:** the dealer also gets a second card, face down. If the open card is an ace or worth 10, the dealer checks for a blackjack before you play. If there is one, the hand ends right away: you lose your bet, or get it back if you have a blackjack too.
+
 ---
 
-## Game Elements
+## Leaderboard
 
-- **User interface**: A simple and intuitive display of cards, totals and available moves (Hit, Stand, Split, Double Down).
-- **Dealer**: Simulated by a computer algorithm that follows strict card-drawing rules.
-- **Player**: Can adapt their strategy using different moves.
+The leaderboard counts the hands each player has won, added up across games under the name from Settings. Wins are saved when you leave the table, start a new game or close the window.
+
+---
+
+## Project Structure
+
+- `core`: the game itself (screens, cards, settings)
+- `lwjgl3`: the desktop launcher
+- `android`: the Android launcher (not tested with the current version)
+- `assets`: images, fonts and sounds

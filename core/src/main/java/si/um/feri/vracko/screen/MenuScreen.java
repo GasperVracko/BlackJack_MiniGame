@@ -15,22 +15,22 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
 
 import si.um.feri.vracko.assets.AssetDescriptors;
 import si.um.feri.vracko.assets.RegionNames;
 import si.um.feri.vracko.BlackJackMiniGame;
 import si.um.feri.vracko.common.GameManager;
+import si.um.feri.vracko.common.SoftScaleViewport;
 import si.um.feri.vracko.config.GameConfig;
 
 public class MenuScreen extends ScreenAdapter {
 
     private final BlackJackMiniGame game;
     private final AssetManager assetManager;
-    private Viewport viewport;
+    private SoftScaleViewport viewport;
     private Stage stage;
     private Skin skin;
+    private Actor root;
     private TextureAtlas gameplayAtlas;
 
     public MenuScreen(BlackJackMiniGame game) {
@@ -40,7 +40,7 @@ public class MenuScreen extends ScreenAdapter {
 
     @Override
     public void show() {
-        viewport = new FitViewport(GameConfig.WIDTH, GameConfig.HEIGHT);
+        viewport = new SoftScaleViewport();
         stage = new Stage(viewport, game.getBatch());
 
         skin = assetManager.get(AssetDescriptors.UI_SKIN);
@@ -51,13 +51,15 @@ public class MenuScreen extends ScreenAdapter {
             game.menuMusic.play();
         }
 
-        stage.addActor(createUi());
+        root = createUi();
+        stage.addActor(root);
         Gdx.input.setInputProcessor(stage);
     }
 
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true);
+        viewport.fill(root);
     }
 
     @Override
@@ -86,11 +88,12 @@ public class MenuScreen extends ScreenAdapter {
         table.setBackground(new TextureRegionDrawable(backgroundRegion));
 
         Label titleLabel = new Label("BlackJack", skin);
-        titleLabel.setFontScale(2);
+        titleLabel.setFontScale(1.8f);
         table.add(titleLabel).colspan(2).padBottom(0);
         table.row();
 
         TextButton playButton = new TextButton("Play", skin);
+        playButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
         playButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -99,6 +102,7 @@ public class MenuScreen extends ScreenAdapter {
         });
 
         TextButton leaderboardButton = new TextButton("Leaderboard", skin);
+        leaderboardButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
         leaderboardButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -107,6 +111,7 @@ public class MenuScreen extends ScreenAdapter {
         });
 
         TextButton settingsButton = new TextButton("Settings", skin);
+        settingsButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
         settingsButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -115,6 +120,7 @@ public class MenuScreen extends ScreenAdapter {
         });
 
         TextButton quitButton = new TextButton("Quit", skin);
+        quitButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
         quitButton.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -123,7 +129,7 @@ public class MenuScreen extends ScreenAdapter {
         });
 
         Table buttonTable = new Table();
-        buttonTable.defaults().padLeft(0).padRight(0);
+        buttonTable.defaults().padLeft(0).padRight(0).width(GameConfig.menuButtonWidth).height(GameConfig.menuButtonHeight);
 
         buttonTable.add(playButton).padBottom(15).expandX().fillX().row();
         buttonTable.add(leaderboardButton).padBottom(15).fillX().row();
@@ -134,7 +140,6 @@ public class MenuScreen extends ScreenAdapter {
 
         table.add(buttonTable);
         table.center();
-        table.setFillParent(true);
         table.pack();
 
         return table;

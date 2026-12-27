@@ -23,11 +23,15 @@ public class GameConfig {
     public static final float HEIGHT = 600f;    // pixels
     public static final float WORLD_WIDTH = 90f;    // world units
     public static final float WORLD_HEIGHT = 60f;   // world units
+    /** How fast the UI grows in windows larger than WIDTH x HEIGHT: 0 = not at all, 1 = as fast as the window. */
+    public static final float uiGrowth = 0.4f;
     public static final float xOffset = 15f; // Adjust this value as needed
     public static final float yOffset = 15f; // Adjust this value as needed
 
     public static float deckCardPositionX;
     public static float deckCardPositionY;
+    public static final int deckVisibleCards = 7;
+    public static final float deckCardOffset = 3f;
 
     public static float singleHandPosX;
     public static float firstHandPosX;
@@ -43,6 +47,41 @@ public class GameConfig {
 
     public static float firstHandResultLabelPosX;
     public static float secondHandResultLabelPosX;
+
+    // Button sizes: menu screens, Back/Deal at the table, and Hit/Stand/Double/Split
+    public static final float menuButtonWidth = 300f;
+    public static final float menuBackButtonWidth = 140f;
+    public static final float menuButtonHeight = 94f;
+    public static final float menuButtonFontScale = 0.76f;
+    public static final float settingsLabelWidth = 400f;
+    public static final float settingsControlWidth = 330f;
+    public static final float settingsRowHeight = 50f;
+    public static final float leaderboardRowHeight = 42f;
+    public static final int leaderboardVisibleRows = 8;
+    public static final float tableButtonWidth = 114f;
+    public static final float tableButtonHeight = 86f;
+    public static final float tableButtonFontScale = 0.58f;
+    public static final float decisionButtonWidth = 144f;
+    public static final float decisionButtonHeight = 86f;
+    public static final float decisionButtonFontScale = 0.56f;
+
+    public static final float holeCardOffset = 25f;
+    public static final float holeCardPeekOffset = 20f;
+    public static final float holeCardRevealOffset = 50f;
+    public static final float cardMoveTime = 0.5f;
+    public static final float cardFlipTime = 0.35f;
+    public static final float disabledButtonAlpha = 0.4f;
+
+    public static final int smallestChipValue = 10;
+    public static final float gameOverDelay = 1.5f;
+
+    public static final float chipSize = 48f;
+    public static final float chipStackOffset = 4f;
+    public static final float firstBetPosX = 700f;
+    public static final float secondBetPosX = 215f;
+    public static final float betPosY = 110f;
+    public static final float dealerChipsPosX = WIDTH / 2;
+    public static final float dealerChipsPosY = HEIGHT - 100f;
 
     private GameConfig() {
     }
