@@ -2,6 +2,7 @@ package si.um.feri.vracko.common;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 
@@ -103,9 +104,15 @@ public class GameManager {
     }
 
     public void loadResults() {
+        FileHandle resultsFile = Gdx.files.local(RESULTS_FILE);
+        if (!resultsFile.exists()) {
+            // First run: no results have been saved yet
+            results = new ArrayList<>();
+            return;
+        }
         Json json = new Json();
         json.setOutputType(JsonWriter.OutputType.json);
-        results = json.fromJson(ArrayList.class, Player.class, Gdx.files.local(RESULTS_FILE));
+        results = json.fromJson(ArrayList.class, Player.class, resultsFile);
         if (results == null) {
             results = new ArrayList<>();
         }

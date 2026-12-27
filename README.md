@@ -1,33 +1,54 @@
 # BlackJack
 
-## Dinamika igre
+## Installation and Running
 
-1. **Začetek igre**: Igralec prejme dve kart, ki sta vidni. Dealer prejme samo eno karto, ki je vidna.
-2. **Odločitve igralca**:
-    - **"Hit"**: Igralec vzame dodatno karto.
-    - **"Stand"**: Igralec ostane pri trenutnem seštevku kart.
-    - **"Split"**: Če ima igralec dve enaki karti, lahko razdeli roko na dve ločeni roki.
-    - **"Double Down"**: Igralec podvoji stavo in vzame samo eno dodatno karto.
-3. **Pravila dealer-ja**: Delaer mora vleči karte, dokler ne doseže ali preseže skupnega seštevka 17.
-4. **Konec igre**:
-    - Igralec zmaga, če njegov seštevek kart preseže dealerjevega (a ostane ≤ 21) ali če dealer preseže 21.
-    - Igralec izgubi, če preseže 21 ali če ima dealer višji seštevek.
-    - Rezultat je neodločen, če imata oba enak seštevek.
+**Requirements:** JDK 17 or 21 (newer versions, e.g. 24 or 25, are not supported) and an internet connection for the first run, when Gradle downloads everything it needs. The Android SDK is not required for the desktop version.
+
+1. Download the project:
+
+   ```
+   git clone https://github.com/GasperVracko/BlackJack_MiniGame.git
+   cd BlackJack_MiniGame
+   ```
+
+2. Run the game:
+
+   - macOS / Linux: `./gradlew lwjgl3:run`
+   - Windows: `gradlew.bat lwjgl3:run`
+
+The first run may take a few minutes.
+
+**IntelliJ IDEA:** open the project folder, wait for the Gradle sync to finish, then select the **Desktop** configuration and click Run.
+
 ---
 
-## Mehanika igre
+## Gameplay
 
-- **Karte**: V igri je uporabljen standardni komplet 52 kart. Vrednosti kart so naslednje:
-    - Številske karte (2–10): njihova nominalna vrednost.
-    - Figure (J, Q, K): vrednost 10.
-    - As (A): vrednost 1 ali 11, odvisno od tega, katera je ugodnejša za igralca ali dealerja.
-- **Stave**: Igralec lahko stavi virtualne žetone, ki se dodajo ali odvzamejo glede na izid igre.
-- **Štetje točk**: Program avtomatsko izračuna seštevke in preveri stanje igre.
+1. **Start of the game**: The player receives two cards, both face up. The dealer receives only one card, which is face up.
+2. **Player decisions**:
+    - **"Hit"**: The player takes another card.
+    - **"Stand"**: The player keeps their current total.
+    - **"Split"**: If the player has two equal cards, they can split them into two separate hands.
+    - **"Double Down"**: The player doubles their bet and takes only one more card.
+3. **Dealer rules**: The dealer must draw cards until reaching or exceeding a total of 17.
+4. **End of the game**:
+    - The player wins if their total is higher than the dealer's (while staying ≤ 21) or if the dealer goes over 21.
+    - The player loses if they go over 21 or if the dealer has a higher total.
+    - The result is a push (tie) if both have the same total.
 ---
 
-## Elementi igre
+## Game Mechanics
 
-- **Uporabniški vmesnik**: Preprost in intuitiven prikaz kart, seštevkov in možnih potez (Hit, Stand, Split, Double Down).
-- **Dealer**: Simuliran z računalniškim algoritmom, ki sledi strogim pravilom vlečenja kart.
-- **Igralec**: Možnost prilagajanja strategije z različnimi potezami.
+- **Cards**: The game uses a standard 52-card deck. Card values are as follows:
+    - Number cards (2–10): their face value.
+    - Face cards (J, Q, K): worth 10.
+    - Ace (A): worth 1 or 11, whichever is better for the player or dealer.
+- **Bets**: The player bets virtual chips, which are added or removed depending on the outcome of the game.
+- **Scoring**: The program automatically calculates totals and checks the state of the game.
+---
 
+## Game Elements
+
+- **User interface**: A simple and intuitive display of cards, totals and available moves (Hit, Stand, Split, Double Down).
+- **Dealer**: Simulated by a computer algorithm that follows strict card-drawing rules.
+- **Player**: Can adapt their strategy using different moves.
