@@ -8,6 +8,7 @@ public class RegionNames {
     public static final String CHIP25 = "blackjack_chip25";
     public static final String CHIP50 = "blackjack_chip50";
     public static final String CHIP100 = "blackjack_chip100";
+    public static final String CHIP500 = "blackjack_chip500";
 
     private RegionNames() {
     }

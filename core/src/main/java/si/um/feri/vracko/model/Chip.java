@@ -9,7 +9,8 @@ public enum Chip {
     TEN(10, RegionNames.CHIP10),
     TWENTY_FIVE(25, RegionNames.CHIP25),
     FIFTY(50, RegionNames.CHIP50),
-    HUNDRED(100, RegionNames.CHIP100);
+    HUNDRED(100, RegionNames.CHIP100),
+    FIVE_HUNDRED(500, RegionNames.CHIP500);
 
     public static final int SMALLEST_VALUE = TEN.value;
 

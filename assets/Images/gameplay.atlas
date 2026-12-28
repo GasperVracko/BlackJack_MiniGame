@@ -39,6 +39,13 @@ blackjack_chip50
   orig: 72, 72
   offset: 0, 0
   index: -1
+blackjack_chip500
+  rotate: false
+  xy: 144, 470
+  size: 72, 72
+  orig: 72, 72
+  offset: 0, 0
+  index: -1
 card_back
   rotate: false
   xy: 604, 874

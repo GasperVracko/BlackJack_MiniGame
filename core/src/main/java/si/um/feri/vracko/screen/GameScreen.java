@@ -5,6 +5,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.actions.SequenceAction;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
@@ -28,6 +29,8 @@ import si.um.feri.vracko.model.Rules;
 
 /** The blackjack table: betting and the course of a round. The rules are in Rules, the drawing is in the *View classes. */
 public class GameScreen extends BaseScreen {
+    private static final int CHIPS_PER_ROW = 2;
+
     private ChipCounter chipCounter;
     private Label bet1Label;
     private Label bet2Label;
@@ -110,11 +113,12 @@ public class GameScreen extends BaseScreen {
         table.add(chipCounter).left().row();
         table.add(bet1Label).left().row();
         table.add(bet2Label).left().row();
-        table.add(createChipButtons()).right().row();
-        table.add(createTableButtons()).grow();
+        table.add(createChipButtons()).expandY().right().row();
+        table.add(createTableButtons()).growX();
         return table;
     }
 
+    /** Two chips per row; an odd one at the end is centered below. */
     private Table createChipButtons() {
         Table table = new Table();
         table.defaults().pad(GameConfig.tablePadding);
@@ -126,7 +130,14 @@ public class GameScreen extends BaseScreen {
             Stack button = new Stack(new ImageButton(drawable(chip.getTexture())), label);
             onClick(button, () -> placeBet(chip));
             chipButtons.put(chip, button);
-            table.add(button).row();
+            boolean endsRow = chip.ordinal() % CHIPS_PER_ROW == CHIPS_PER_ROW - 1;
+            boolean isLast = chip.ordinal() == Chip.values().length - 1;
+            Cell<?> cell = table.add(button).size(GameConfig.chipButtonSize);
+            if (endsRow) {
+                cell.row();
+            } else if (isLast) {
+                cell.colspan(CHIPS_PER_ROW);
+            }
         }
         return table;
     }
@@ -224,9 +235,10 @@ public class GameScreen extends BaseScreen {
     }
 
     private void updateBetButtons() {
-        for (Actor button : chipButtons.values()) {
+        chipButtons.forEach((chip, button) -> {
             button.setTouchable(bettingOpen ? Touchable.enabled : Touchable.disabled);
-        }
+            button.getColor().a = chips >= chip.getValue() ? 1f : GameConfig.disabledButtonAlpha;
+        });
         boolean hasBet = mainHand.getBet() > 0;
         setEnabled(dealButton, bettingOpen && hasBet);
         setEnabled(rebetButton, bettingOpen && !hasBet && !lastBet.isEmpty() && chips >= Chip.totalValue(lastBet));

@@ -49,7 +49,8 @@ public class GameConfig {
     public static final float tableButtonFontScale = 0.58f;
     public static final float tablePadding = 5f;
     public static final float tableBottomPadding = 15f;
-    public static final float chipLabelFontScale = 0.75f;
+    public static final float chipButtonSize = 62f;
+    public static final float chipLabelFontScale = 0.65f;
     public static final float rebetFontScale = 0.5f;
     public static final float decisionButtonWidth = 144f;
     public static final float decisionButtonHeight = 86f;
