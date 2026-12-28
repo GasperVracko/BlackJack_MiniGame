@@ -28,7 +28,7 @@ The first run may take a few minutes.
 
 ## How to Play
 
-1. **Bet**: click the 10, 25, 50 and 100 chips to build your bet. Click the pile on the table to take back the last chip. The bet is locked once you press **Deal**.
+1. **Bet**: click the 10, 25, 50 and 100 chips to build your bet. Click the pile on the table to take back the last chip. **Rebet** places the same chips as in the last round. The bet is locked once you press **Deal**.
 2. **Deal**: you get two cards face up, and the dealer gets one.
 3. **Play your hand**:
     - **Hit**: take another card.

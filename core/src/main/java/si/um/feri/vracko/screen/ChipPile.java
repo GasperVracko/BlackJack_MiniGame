@@ -5,12 +5,10 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Action;
 import com.badlogic.gdx.scenes.scene2d.Actor;
-import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
-import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 
 import java.util.ArrayList;
 
@@ -18,7 +16,9 @@ import si.um.feri.vracko.config.GameConfig;
 
 /** The chips on the table for one bet. Purely visual: it never changes the bet or the chip total. */
 class ChipPile {
-    private static final float MOVE_TIME = 0.4f;
+    static final float MOVE_TIME = 0.4f;
+    /** From the end of the round until the won chips reach the player's total. */
+    static final float WIN_TIME = MOVE_TIME * 3;
     private static final float FADE_TIME = 0.15f;
     private static final float CHIP_DELAY = 0.04f;
     private static final int MAX_DELAYED_CHIPS = 10;
@@ -37,17 +37,12 @@ class ChipPile {
         this.centerY = centerY;
     }
 
-    /** A chip flies from the clicked chip button onto the pile. Once it lands, clicking it runs onClick. */
-    void addFrom(Actor source, TextureRegion region, Runnable onClick) {
+    /** A chip flies from its chip button onto the pile. Once it lands, clicking it runs onClick. */
+    void addFrom(Actor source, TextureRegion region, float delay, Runnable onClick) {
         Image chip = createChip(new Image(region), centerOf(source));
-        chip.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                onClick.run();
-            }
-        });
+        BaseScreen.onClick(chip, onClick);
         // Not clickable in flight, so it never blocks the button it came from
-        chip.addAction(Actions.sequence(moveToSlot(chips.size()), Actions.touchable(Touchable.enabled)));
+        chip.addAction(Actions.sequence(Actions.delay(delay), moveToSlot(chips.size()), Actions.touchable(Touchable.enabled)));
         chips.add(chip);
     }
 
@@ -136,7 +131,7 @@ class ChipPile {
         return chip;
     }
 
-    private static float delayFor(int index) {
+    static float delayFor(int index) {
         return Math.min(index, MAX_DELAYED_CHIPS) * CHIP_DELAY;
     }
 

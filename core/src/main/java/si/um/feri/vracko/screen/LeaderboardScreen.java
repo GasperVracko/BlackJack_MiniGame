@@ -1,123 +1,57 @@
 package si.um.feri.vracko.screen;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.ScreenAdapter;
-import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Actor;
-import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
-import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
-import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.BaseDrawable;
-import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import si.um.feri.vracko.BlackJackMiniGame;
-import si.um.feri.vracko.assets.AssetDescriptors;
-import si.um.feri.vracko.assets.RegionNames;
 import si.um.feri.vracko.config.GameConfig;
 import si.um.feri.vracko.common.GameManager;
-import si.um.feri.vracko.common.SoftScaleViewport;
 import si.um.feri.vracko.model.Player;
 
 import java.util.Comparator;
 import java.util.List;
 
-public class LeaderboardScreen extends ScreenAdapter {
+public class LeaderboardScreen extends BaseScreen {
     private static final float COLUMN_PAD = 12f;
     private static final float RANK_WIDTH = 70f;
     private static final float NAME_WIDTH = 440f;
     private static final float SCORE_WIDTH = 170f;
     private static final float LIST_WIDTH = COLUMN_PAD * 2 + RANK_WIDTH + NAME_WIDTH + SCORE_WIDTH;
+    private static final float SIDE_PADDING = 20f;
+    private static final float HEADER_LINE_HEIGHT = 2f;
     private static final float SCROLLBAR_WIDTH = 14f;
+    private static final float SCROLLBAR_KNOB_MIN_HEIGHT = 40f;
+    private static final int ROWS_PER_WHEEL_STEP = 2;
 
     private static final Color HEADER_COLOR = new Color(0.506f, 0.937f, 0.914f, 1f);
     private static final Color OWN_ROW_COLOR = new Color(0.29f, 0.55f, 0.545f, 0.45f);
+    private static final Color SCROLLBAR_TRACK_COLOR = new Color(0f, 0f, 0f, 0.5f);
     /** Gold, silver and bronze. */
     private static final Color[] MEDAL_COLORS = {
-        new Color(1f, 0.82f, 0.25f, 1f),
+        GameConfig.gold,
         new Color(0.75f, 0.8f, 0.86f, 1f),
         new Color(0.9f, 0.58f, 0.32f, 1f)
     };
 
-    private final BlackJackMiniGame game;
-    private final AssetManager assetManager;
-    private TextureAtlas gameplayAtlas;
-    private SoftScaleViewport viewport;
-    private Stage stage;
-    private Skin skin;
-    private Actor root;
-    private final List<Player> players;
+    private final List<Player> players = GameManager.getResults();
 
     public LeaderboardScreen(BlackJackMiniGame game) {
-        this.game = game;
-        assetManager = game.getAssetManager();
-
-        this.players = GameManager.getResults();
-
-    }
-
-    @Override
-    public void show() {
-        viewport = new SoftScaleViewport();
-        stage = new Stage(viewport, game.getBatch());
-
-        skin = assetManager.get(AssetDescriptors.UI_SKIN);
-        gameplayAtlas = assetManager.get(AssetDescriptors.GAMEPLAY);
-
+        super(game);
         players.sort(Comparator.comparingInt(Player::getScore).reversed());
-
-        root = createUi();
-        stage.addActor(root);
-        Gdx.input.setInputProcessor(stage);
     }
 
     @Override
-    public void render(float delta) {
-        stage.act(delta);
-        stage.draw();
-    }
-
-    @Override
-    public void resize(int width, int height) {
-        viewport.update(width, height, true);
-        viewport.fill(root);
-    }
-
-    @Override
-    public void hide() {
-        dispose();
-    }
-
-    @Override
-    public void dispose() {
-        stage.dispose();
-    }
-
-    private Actor createUi() {
-        Table rootTable = new Table();
-        TextureRegion backgroundRegion = gameplayAtlas.findRegion(RegionNames.BACKGROUND);
-        rootTable.setBackground(new TextureRegionDrawable(backgroundRegion));
-
-        Label titleLabel = new Label("Leaderboard", skin);
-        titleLabel.setFontScale(1.8f);
-        rootTable.add(titleLabel).padBottom(5).row();
-
-        Table panel = new Table();
-        panel.setBackground(skin.newDrawable("white", new Color(0f, 0f, 0f, 0.45f)));
-        panel.pad(8, 20, 8, 20);
-
+    protected Actor createUi() {
+        Table panel = createPanel(SIDE_PADDING);
         Table header = new Table();
         addColumns(header, "#", "Name", "Hands won", HEADER_COLOR);
         panel.add(header).left().height(GameConfig.leaderboardRowHeight).row();
-        panel.add(new Image(skin.newDrawable("white", HEADER_COLOR))).growX().height(2).row();
+        panel.add(new Image(skin.newDrawable("white", HEADER_COLOR))).growX().height(HEADER_LINE_HEIGHT).row();
 
         float listHeight = GameConfig.leaderboardRowHeight * GameConfig.leaderboardVisibleRows;
         if (players.isEmpty()) {
@@ -128,19 +62,8 @@ public class LeaderboardScreen extends ScreenAdapter {
             // Without this the mouse wheel does nothing
             stage.setScrollFocus(scrollPane);
         }
-        rootTable.add(panel).row();
 
-        TextButton backButton = new TextButton("Back", skin);
-        backButton.getLabel().setFontScale(GameConfig.menuButtonFontScale);
-        backButton.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new MenuScreen(game));
-            }
-        });
-        rootTable.add(backButton).width(GameConfig.menuBackButtonWidth).height(GameConfig.menuButtonHeight).padTop(8);
-
-        return rootTable;
+        return createPanelScreen("Leaderboard", panel);
     }
 
     private ScrollPane createPlayerList() {
@@ -164,11 +87,11 @@ public class LeaderboardScreen extends ScreenAdapter {
             list.add(row).height(GameConfig.leaderboardRowHeight).row();
         }
 
-        BaseDrawable track = (BaseDrawable) skin.newDrawable("white", new Color(0f, 0f, 0f, 0.5f));
+        BaseDrawable track = (BaseDrawable) skin.newDrawable("white", SCROLLBAR_TRACK_COLOR);
         BaseDrawable knob = (BaseDrawable) skin.newDrawable("white", HEADER_COLOR);
         track.setMinWidth(SCROLLBAR_WIDTH);
         knob.setMinWidth(SCROLLBAR_WIDTH);
-        knob.setMinHeight(40);
+        knob.setMinHeight(SCROLLBAR_KNOB_MIN_HEIGHT);
 
         ScrollPane.ScrollPaneStyle style = new ScrollPane.ScrollPaneStyle();
         style.vScroll = track;
@@ -176,7 +99,7 @@ public class LeaderboardScreen extends ScreenAdapter {
         ScrollPane scrollPane = new ScrollPane(list, style) {
             @Override
             protected float getMouseWheelY() {
-                return GameConfig.leaderboardRowHeight * 2; // whole rows, so the wheel never leaves one cut in half
+                return GameConfig.leaderboardRowHeight * ROWS_PER_WHEEL_STEP; // whole rows, so the wheel never leaves one cut in half
             }
         };
         scrollPane.setFadeScrollBars(false);

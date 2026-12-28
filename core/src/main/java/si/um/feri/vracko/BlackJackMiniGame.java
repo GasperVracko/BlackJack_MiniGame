@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Logger;
 
 import si.um.feri.vracko.assets.AssetDescriptors;
-import si.um.feri.vracko.config.GameConfig;
+import si.um.feri.vracko.common.GameManager;
 import si.um.feri.vracko.screen.IntroScreen;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
@@ -19,8 +19,8 @@ public class BlackJackMiniGame extends Game {
     private SpriteBatch batch;
     public Music menuMusic;
     public Music gameMusic;
-    public Sound drawCardSound;
-    public Sound chipSound;
+    private Sound drawCardSound;
+    private Sound chipSound;
 
     @Override
     public void create() {
@@ -29,7 +29,6 @@ public class BlackJackMiniGame extends Game {
         assetManager = new AssetManager();
         assetManager.getLogger().setLevel(Logger.DEBUG);
 
-        // load assets
         assetManager.load(AssetDescriptors.UI_FONT);
         assetManager.load(AssetDescriptors.UI_SKIN);
         assetManager.load(AssetDescriptors.GAMEPLAY);
@@ -39,7 +38,6 @@ public class BlackJackMiniGame extends Game {
         assetManager.load(AssetDescriptors.GAME_MUSIC);
         assetManager.finishLoading();   // blocks until all assets are loaded
 
-        GameConfig.initAssets(assetManager);
         drawCardSound = assetManager.get(AssetDescriptors.DRAW_CARD_SOUND);
         chipSound = assetManager.get(AssetDescriptors.CHIP_SOUND);
         menuMusic = assetManager.get(AssetDescriptors.MENU_MUSIC);
@@ -56,6 +54,40 @@ public class BlackJackMiniGame extends Game {
         super.dispose(); // hides the current screen, which saves the wins of a game in progress
         assetManager.dispose();
         batch.dispose();
+    }
+
+    public void playMenuMusic() {
+        playMusic(menuMusic);
+    }
+
+    public void playGameMusic() {
+        playMusic(gameMusic);
+    }
+
+    public void stopMusic() {
+        menuMusic.stop();
+        gameMusic.stop();
+    }
+
+    private void playMusic(Music music) {
+        if (GameManager.MUSIC_ENABLED) {
+            (music == menuMusic ? gameMusic : menuMusic).stop();
+            music.play();
+        }
+    }
+
+    public void playChipSound() {
+        playSound(chipSound);
+    }
+
+    public void playCardSound() {
+        playSound(drawCardSound);
+    }
+
+    private static void playSound(Sound sound) {
+        if (GameManager.SOUND_EFFECTS_ENABLED) {
+            sound.play();
+        }
     }
 
     public AssetManager getAssetManager() {

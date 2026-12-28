@@ -16,6 +16,8 @@ import si.um.feri.vracko.model.Player;
 public class GameManager {
 
     public static final GameManager INSTANCE = new GameManager();
+    public static final String DEFAULT_NAME = "Player";
+    private static final int DEFAULT_CHIPS = 250;
     private static final String INIT_DECK_NUM = "initDeckNum";
     private static final String MUSIC_STATE = "musicState";
     private static final String SOUND_EFFECTS_STATE = "soundEffectsState";
@@ -42,8 +44,8 @@ public class GameManager {
         SOUND_EFFECTS_ENABLED = PREFS.getBoolean(SOUND_EFFECTS_STATE, true);
         DEALER_HIT_SOFT_17_ENABLED = PREFS.getBoolean(DEALER_HIT_SOFT_17, false);
         DEALER_HOLE_CARD_ENABLED = PREFS.getBoolean(DEALER_HOLE_CARD, false);
-        playerName = PREFS.getString(NAME, "Player");
-        numOfChips = PREFS.getInteger(NUM_OF_CHIPS, 250);
+        playerName = PREFS.getString(NAME, DEFAULT_NAME);
+        numOfChips = PREFS.getInteger(NUM_OF_CHIPS, DEFAULT_CHIPS);
         loadResults();
     }
 
@@ -51,85 +53,79 @@ public class GameManager {
         return initDeckNum;
     }
 
-    public void setInitDeckNum(NumOfDecksState move) {
-        initDeckNum = move;
-        PREFS.putInteger(INIT_DECK_NUM, move.getValue());
-        PREFS.flush();
+    public void setInitDeckNum(NumOfDecksState state) {
+        initDeckNum = state;
+        PREFS.putInteger(INIT_DECK_NUM, state.getValue()).flush();
     }
 
     public void setMusicState(boolean state) {
         MUSIC_ENABLED = state;
-        PREFS.putBoolean(MUSIC_STATE, state);
-        PREFS.flush();
+        PREFS.putBoolean(MUSIC_STATE, state).flush();
     }
 
     public void setSoundEffectsState(boolean state) {
         SOUND_EFFECTS_ENABLED = state;
-        PREFS.putBoolean(SOUND_EFFECTS_STATE, state);
-        PREFS.flush();
+        PREFS.putBoolean(SOUND_EFFECTS_STATE, state).flush();
     }
 
     public void setDealerHitSoft17(boolean state) {
         DEALER_HIT_SOFT_17_ENABLED = state;
-        PREFS.putBoolean(DEALER_HIT_SOFT_17, state);
-        PREFS.flush();
+        PREFS.putBoolean(DEALER_HIT_SOFT_17, state).flush();
     }
 
     public void setDealerHoleCard(boolean state) {
         DEALER_HOLE_CARD_ENABLED = state;
-        PREFS.putBoolean(DEALER_HOLE_CARD, state);
-        PREFS.flush();
+        PREFS.putBoolean(DEALER_HOLE_CARD, state).flush();
     }
 
     public void setName(String name) {
         playerName = name;
-        PREFS.putString(NAME, name);
-        PREFS.flush();
+        PREFS.putString(NAME, name).flush();
     }
 
     public void setNumOfChips(int chips) {
         numOfChips = chips;
-        PREFS.putInteger(NUM_OF_CHIPS, chips);
-        PREFS.flush();
+        PREFS.putInteger(NUM_OF_CHIPS, chips).flush();
     }
 
-    public static void addOrUpdateResult(Player player) {
-        boolean playerExists = false;
-        for (Player p : results) {
-            if (p.getName().equals(player.getName())) {
-                p.setScore(p.getScore() + player.getScore());
-                playerExists = true;
-                break;
-            }
-        }
-        if (!playerExists) {
-            results.add(player);
+    /** Adds the wins to the player's score on the leaderboard. */
+    public static void addWins(String name, int wins) {
+        Player player = findPlayer(name);
+        if (player == null) {
+            results.add(new Player(name, wins));
+        } else {
+            player.setScore(player.getScore() + wins);
         }
         saveResults();
+    }
+
+    private static Player findPlayer(String name) {
+        for (Player player : results) {
+            if (player.getName().equals(name)) {
+                return player;
+            }
+        }
+        return null;
     }
 
     public static List<Player> getResults() {
         return results;
     }
 
-    public void loadResults() {
-        FileHandle resultsFile = Gdx.files.local(RESULTS_FILE);
-        if (!resultsFile.exists()) {
-            // First run: no results have been saved yet
-            results = new ArrayList<>();
-            return;
-        }
-        Json json = new Json();
-        json.setOutputType(JsonWriter.OutputType.json);
-        results = json.fromJson(ArrayList.class, Player.class, resultsFile);
-        if (results == null) {
-            results = new ArrayList<>();
-        }
+    private static void loadResults() {
+        FileHandle file = Gdx.files.local(RESULTS_FILE);
+        // On the first run, no results have been saved yet
+        List<Player> saved = file.exists() ? createJson().fromJson(ArrayList.class, Player.class, file) : null;
+        results = saved != null ? saved : new ArrayList<>();
     }
 
     private static void saveResults() {
+        Gdx.files.local(RESULTS_FILE).writeString(createJson().toJson(results), false);
+    }
+
+    private static Json createJson() {
         Json json = new Json();
         json.setOutputType(JsonWriter.OutputType.json);
-        Gdx.files.local(RESULTS_FILE).writeString(json.toJson(results), false);
+        return json;
     }
 }
