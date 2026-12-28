@@ -19,7 +19,9 @@ public class GameManager {
     public static final GameManager INSTANCE = new GameManager();
     public static final String DEFAULT_NAME = "Player";
     private static final int DEFAULT_CHIPS = 250;
+    private static final int DEFAULT_VOLUME = 100;
     private static final String INIT_DECK_NUM = "initDeckNum";
+    private static final String VOLUME = "volume";
     private static final String MUSIC_STATE = "musicState";
     private static final String SOUND_EFFECTS_STATE = "soundEffectsState";
     private static final String DEALER_HIT_SOFT_17 = "dealerHitSoft17";
@@ -27,6 +29,7 @@ public class GameManager {
     private static final String RESULTS_FILE = "results.json";
     private static final String NAME = "nameState";
     private static final String NUM_OF_CHIPS = "numOfChips";
+    private static int volume;
     public static boolean MUSIC_ENABLED;
     public static boolean SOUND_EFFECTS_ENABLED;
     public static boolean DEALER_HIT_SOFT_17_ENABLED;
@@ -41,6 +44,7 @@ public class GameManager {
         PREFS = Gdx.app.getPreferences(BlackJackMiniGame.class.getSimpleName());
         int deckNum = PREFS.getInteger(INIT_DECK_NUM, NumOfDecksState.SIX.getValue());
         initDeckNum = NumOfDecksState.fromValue(deckNum);
+        volume = PREFS.getInteger(VOLUME, DEFAULT_VOLUME);
         MUSIC_ENABLED = PREFS.getBoolean(MUSIC_STATE, true);
         SOUND_EFFECTS_ENABLED = PREFS.getBoolean(SOUND_EFFECTS_STATE, true);
         DEALER_HIT_SOFT_17_ENABLED = PREFS.getBoolean(DEALER_HIT_SOFT_17, false);
@@ -57,6 +61,16 @@ public class GameManager {
     public void setInitDeckNum(NumOfDecksState state) {
         initDeckNum = state;
         PREFS.putInteger(INIT_DECK_NUM, state.getValue()).flush();
+    }
+
+    /** Volume of the music and the sound effects, in percent. */
+    public int getVolume() {
+        return volume;
+    }
+
+    public void setVolume(int percent) {
+        volume = percent;
+        PREFS.putInteger(VOLUME, percent).flush();
     }
 
     public void setMusicState(boolean state) {

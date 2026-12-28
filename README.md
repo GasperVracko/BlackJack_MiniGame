@@ -63,6 +63,8 @@ After a split, 21 with two cards counts as a normal win, unless both hands get i
 
 ## Settings
 
+The settings screen has three tabs: **Gameplay**, **Sound** and **Credits**.
+
 | Setting | Options | Default |
 |---|---|---|
 | Your name | The name used on the leaderboard | Player |
@@ -70,6 +72,7 @@ After a split, 21 with two cards counts as a normal win, unless both hands get i
 | Number of decks | 4, 6 or 8 | 6 |
 | Dealer hits on soft 17 | On: the dealer draws another card on a 17 that counts an ace as 11 | Off |
 | Dealer hole card (US rules) | See below | Off |
+| Volume | 0–100%, for both music and sound effects | 100% |
 | Music, Sound effects | On or off | On |
 
 **European rules (default):** the dealer has only one card until you finish your hand.
@@ -90,3 +93,11 @@ The leaderboard counts the hands each player has won, added up across games unde
 - `lwjgl3`: the desktop launcher
 - `android`: the Android launcher (not tested with the current version)
 - `assets`: images, fonts and sounds
+
+---
+
+## Credits
+
+- **Music**: "Lobby Time" and "Airport Lounge" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Buttons and menus**: [Pixthulhu UI](https://ray3k.wordpress.com/pixthulhu-ui-skin-for-libgdx/) by Raymond "Raeleus" Buckley, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Cards, chips and their sounds**: [Playing Cards Pack](https://kenney.nl/assets/playing-cards-pack), [Boardgame Pack](https://kenney.nl/assets/boardgame-pack) and [Casino Audio](https://kenney.nl/assets/casino-audio) by Kenney, CC0

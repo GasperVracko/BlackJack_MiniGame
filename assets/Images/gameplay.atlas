@@ -14,36 +14,36 @@ background
 blackjack_chip10
   rotate: false
   xy: 2, 538
-  size: 72, 72
-  orig: 72, 72
+  size: 68, 68
+  orig: 68, 68
   offset: 0, 0
   index: -1
 blackjack_chip100
   rotate: false
   xy: 76, 538
-  size: 72, 72
-  orig: 72, 72
+  size: 68, 68
+  orig: 68, 68
   offset: 0, 0
   index: -1
 blackjack_chip25
   rotate: false
   xy: 604, 940
-  size: 72, 72
-  orig: 72, 72
+  size: 68, 68
+  orig: 68, 68
   offset: 0, 0
   index: -1
 blackjack_chip50
   rotate: false
   xy: 2, 464
-  size: 72, 72
-  orig: 72, 72
+  size: 68, 68
+  orig: 68, 68
   offset: 0, 0
   index: -1
 blackjack_chip500
   rotate: false
   xy: 144, 470
-  size: 72, 72
-  orig: 72, 72
+  size: 68, 68
+  orig: 68, 68
   offset: 0, 0
   index: -1
 card_back

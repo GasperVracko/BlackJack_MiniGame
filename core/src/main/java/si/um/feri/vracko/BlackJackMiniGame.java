@@ -21,6 +21,7 @@ public class BlackJackMiniGame extends Game {
     public Music gameMusic;
     private Sound drawCardSound;
     private Sound chipSound;
+    private float volume;
 
     @Override
     public void create() {
@@ -29,7 +30,6 @@ public class BlackJackMiniGame extends Game {
         assetManager = new AssetManager();
         assetManager.getLogger().setLevel(Logger.DEBUG);
 
-        assetManager.load(AssetDescriptors.UI_FONT);
         assetManager.load(AssetDescriptors.UI_SKIN);
         assetManager.load(AssetDescriptors.GAMEPLAY);
         assetManager.load(AssetDescriptors.DRAW_CARD_SOUND);
@@ -44,6 +44,7 @@ public class BlackJackMiniGame extends Game {
         menuMusic.setLooping(true);
         gameMusic = assetManager.get(AssetDescriptors.GAME_MUSIC);
         gameMusic.setLooping(true);
+        setVolume(GameManager.INSTANCE.getVolume());
 
         batch = new SpriteBatch();
         setScreen(new IntroScreen(this));
@@ -54,6 +55,13 @@ public class BlackJackMiniGame extends Game {
         super.dispose(); // hides the current screen, which saves the wins of a game in progress
         assetManager.dispose();
         batch.dispose();
+    }
+
+    /** Sets the volume of the music and the sound effects, in percent. */
+    public void setVolume(int percent) {
+        volume = percent / 100f;
+        menuMusic.setVolume(volume);
+        gameMusic.setVolume(volume);
     }
 
     public void playMenuMusic() {
@@ -71,7 +79,8 @@ public class BlackJackMiniGame extends Game {
 
     private void playMusic(Music music) {
         if (GameManager.MUSIC_ENABLED) {
-            (music == menuMusic ? gameMusic : menuMusic).stop();
+            // Paused, not stopped, so each song continues where it left off
+            (music == menuMusic ? gameMusic : menuMusic).pause();
             music.play();
         }
     }
@@ -84,9 +93,9 @@ public class BlackJackMiniGame extends Game {
         playSound(drawCardSound);
     }
 
-    private static void playSound(Sound sound) {
+    private void playSound(Sound sound) {
         if (GameManager.SOUND_EFFECTS_ENABLED) {
-            sound.play();
+            sound.play(volume);
         }
     }
 

@@ -24,7 +24,7 @@ import si.um.feri.vracko.config.GameConfig;
 
 /** What all screens share: the stage, resizing, cleaning up and the common UI pieces. */
 abstract class BaseScreen extends ScreenAdapter {
-    private static final Color PANEL_COLOR = new Color(0f, 0f, 0f, 0.45f);
+    protected static final Color PANEL_COLOR = new Color(0f, 0f, 0f, 0.45f);
     private static final float PANEL_PADDING = 8f;
     private static final float PANEL_TITLE_SPACING = 5f;
 
@@ -113,11 +113,11 @@ abstract class BaseScreen extends ScreenAdapter {
             .size(GameConfig.menuButtonWidth, GameConfig.menuButtonHeight);
     }
 
-    /** A whole screen with a title, a panel and a Back button, one below the other. */
-    protected Table createPanelScreen(String title, Table panel) {
+    /** A whole screen with a title, the content and a Back button, one below the other. */
+    protected Table createPanelScreen(String title, Table content) {
         Table table = createBackgroundTable();
         table.add(createTitle(title)).padBottom(PANEL_TITLE_SPACING).row();
-        table.add(panel).row();
+        table.add(content).row();
         addMenuButton(table, "Back", this::openMenu).width(GameConfig.menuBackButtonWidth).padTop(PANEL_PADDING);
         return table;
     }
