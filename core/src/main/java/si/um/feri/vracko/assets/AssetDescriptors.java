@@ -8,17 +8,17 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 
 public class AssetDescriptors {
     public static final AssetDescriptor<Skin> UI_SKIN =
-            new AssetDescriptor<Skin>(AssetPaths.UI_SKIN, Skin.class);
+        new AssetDescriptor<>(AssetPaths.UI_SKIN, Skin.class);
     public static final AssetDescriptor<TextureAtlas> GAMEPLAY =
-            new AssetDescriptor<TextureAtlas>(AssetPaths.GAMEPLAY, TextureAtlas.class);
+        new AssetDescriptor<>(AssetPaths.GAMEPLAY, TextureAtlas.class);
     public static final AssetDescriptor<Sound> CHIP_SOUND =
-            new AssetDescriptor<Sound>(AssetPaths.CHIP_SOUND, Sound.class);
+        new AssetDescriptor<>(AssetPaths.CHIP_SOUND, Sound.class);
     public static final AssetDescriptor<Sound> DRAW_CARD_SOUND =
-            new AssetDescriptor<Sound>(AssetPaths.DRAW_CARD_SOUND, Sound.class);
+        new AssetDescriptor<>(AssetPaths.DRAW_CARD_SOUND, Sound.class);
     public static final AssetDescriptor<Music> MENU_MUSIC =
-            new AssetDescriptor<Music>(AssetPaths.MENU_MUSIC, Music.class);
+        new AssetDescriptor<>(AssetPaths.MENU_MUSIC, Music.class);
     public static final AssetDescriptor<Music> GAME_MUSIC =
-            new AssetDescriptor<Music>(AssetPaths.GAME_MUSIC, Music.class);
+        new AssetDescriptor<>(AssetPaths.GAME_MUSIC, Music.class);
     private AssetDescriptors() {
     }
 }
