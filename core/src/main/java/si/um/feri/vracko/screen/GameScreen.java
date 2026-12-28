@@ -323,7 +323,8 @@ public class GameScreen extends BaseScreen {
         splitHand.setBet(mainHand.getBet());
         splitHand.getPile().copyFrom(mainHand.getPile());
 
-        mainHand.splitInto(splitHand, GameConfig.firstHandPosX, () -> {
+        mainHand.setX(GameConfig.firstHandPosX);
+        mainHand.splitInto(splitHand, () -> {
             mainHand.highlight();
             splitHand.dim();
             mainHand.deal(deck.draw(), () -> {

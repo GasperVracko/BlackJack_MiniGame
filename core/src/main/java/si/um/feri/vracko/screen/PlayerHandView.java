@@ -92,9 +92,8 @@ class PlayerHandView extends HandView {
     }
 
     /** Moves the first card to the other hand, slides both to their places and then runs onDone. */
-    void splitInto(PlayerHandView other, float newX, Runnable onDone) {
+    void splitInto(PlayerHandView other, Runnable onDone) {
         hideTotal();
-        x = newX;
         other.hand.add(hand.removeFirst());
         other.images.add(images.remove(0));
         other.slideToPlace(() -> { });

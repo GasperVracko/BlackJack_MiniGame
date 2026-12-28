@@ -7,6 +7,7 @@ import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import si.um.feri.vracko.SettingsState.NumOfDecksState;
@@ -115,8 +116,8 @@ public class GameManager {
     private static void loadResults() {
         FileHandle file = Gdx.files.local(RESULTS_FILE);
         // On the first run, no results have been saved yet
-        List<Player> saved = file.exists() ? createJson().fromJson(ArrayList.class, Player.class, file) : null;
-        results = saved != null ? saved : new ArrayList<>();
+        Player[] saved = file.exists() ? createJson().fromJson(Player[].class, file) : null;
+        results = saved != null ? new ArrayList<>(Arrays.asList(saved)) : new ArrayList<>();
     }
 
     private static void saveResults() {
